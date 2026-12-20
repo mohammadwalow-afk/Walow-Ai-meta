@@ -22,8 +22,24 @@ input{flex:1;border:0;border-radius:999px;padding:14px;font-size:17px;min-width:
 #keyBox{display:none;background:#0e2c50;padding:12px}
 #keyBox input{width:100%;box-sizing:border-box;margin:8px 0}
 .small{font-size:13px;color:#9fd0ff;line-height:1.6}
+#drawer{position:fixed;top:0;right:-85%;width:80%;max-width:320px;height:100%;background:#0b1e38;z-index:50;transition:.25s;padding:14px;box-sizing:border-box;overflow:auto}
+#drawer.open{right:0}
+.conv{background:#162f4d;border-radius:14px;padding:12px;margin:8px 0;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.conv span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{padding:5px 9px;font-size:13px;background:#223f63}
+#overlay{display:none;position:fixed;inset:0;background:#0008;z-index:40}
+textarea{flex:1;border:0;border-radius:22px;padding:13px;font-size:17px;min-width:0;resize:none;font-family:inherit}
 </style></head><body>
-<header><span>🤖 Walow AI</span><span><button id="installBtn" style="display:none;background:#e53935;font-weight:800">📲 ثبّت</button> <button id="keyBtn">🔑 المفتاح</button></span></header>
+<header><span><button id="menuBtn">☰</button> 🤖 Walow AI</span><span><button id="installBtn" style="display:none;background:#e53935;font-weight:800">📲 ثبّت</button> <button id="keyBtn">🔑 المفتاح</button></span></header>
+<div id="overlay"></div>
+<div id="drawer">
+<h3>💬 محادثاتي</h3>
+<button id="newChat" style="background:#1677ff;width:100%">➕ محادثة جديدة</button>
+<div id="convList"></div>
+<hr>
+<button id="exportBtn" style="width:100%">⬇️ تصدير المحادثة الحالية</button>
+<p class="small">الحفظ تلقائي على تلفونك. الصور والفيديو بينحفظ وصفهم بس، مو الملف نفسه.</p>
+</div>
 <div id="keyBox">
 <div class="small">الصق مفتاح جيمني هنا. بيتحفظ على تلفونك فقط (localStorage) وما بينبعت إلا لجوجل. اتركه فاضي = وضع مجاني بدون مفتاح.</div>
 <input id="keyIn" type="password" placeholder="AIza...">
@@ -37,7 +53,7 @@ input{flex:1;border:0;border-radius:999px;padding:14px;font-size:17px;min-width:
 <button data-m="image">🎨 صورة</button>
 <button data-m="video">🎬 فيديو</button>
 </div>
-<div class="row"><input id="in" placeholder="اكتب هنا..."><button id="send">إرسال ➤</button></div>
+<div class="row"><button id="micBtn">🎤</button><textarea id="in" rows="1" placeholder="اكتب هنا..."></textarea><button id="send">إرسال ➤</button></div>
 </div>
 <script>
 let mode='chat',history=[];
@@ -54,7 +70,13 @@ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
  b.classList.add('on');mode=b.dataset.m;
  inp.placeholder=mode=='chat'?'اكتب هنا...':mode=='image'?'اوصف الصورة...':'اوصف الفيديو...';
 });
-function add(t,c){let d=document.createElement('div');d.className='msg '+c;d.textContent=t;chat.appendChild(d);scrollTo(0,document.body.scrollHeight);return d;}
+function add(t,c){let d=document.createElement('div');d.className='msg '+c;d.textContent=t;chat.appendChild(d);tools(d,c);scrollTo(0,document.body.scrollHeight);return d;}
+function tools(d,c){if(c!='ai')return;let bar=document.createElement('div');
+ let cp=document.createElement('button');cp.className='mini';cp.textContent='📋 نسخ';
+ cp.onclick=()=>navigator.clipboard.writeText(d.childNodes[0].textContent);
+ let sp=document.createElement('button');sp.className='mini';sp.textContent='🔊 اسمع';
+ sp.onclick=()=>{let u=new SpeechSynthesisUtterance(d.childNodes[0].textContent);u.lang='ar-SA';speechSynthesis.cancel();speechSynthesis.speak(u);};
+ bar.append(cp,sp);d.appendChild(bar);}
 
 async function gemini(model,parts){
  let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
@@ -96,19 +118,19 @@ async function send(){
  let wait=add(mode=='chat'?'عم فكّر... 🤔':mode=='image'?'عم ارسم... 🎨':'عم اصنع الفيديو... 🎬','ai');
  try{
   if(mode=='chat'){
-   let a=await askAI(p); wait.textContent=a;
+   let a=await askAI(p); wait.childNodes[0].textContent=a;
    history.push('المستخدم: '+p,'والو: '+a);
   }else if(mode=='image'){
    let blob=await makeImage(p,Date.now()%99999);
-   wait.innerHTML=''; let im=document.createElement('img'); im.src=URL.createObjectURL(blob); wait.appendChild(im);
+   wait.innerHTML='[صورة: '+p+']'; let im=document.createElement('img'); im.src=URL.createObjectURL(blob); wait.appendChild(im);
   }else{
    let imgs=[];
    for(let i=0;i<3;i++){
-     wait.textContent='عم ارسم المشهد '+(i+1)+' من 3... 🎬';
+     wait.childNodes[0].textContent='عم ارسم المشهد '+(i+1)+' من 3... 🎬';
      let blob=await makeImage(p+', cinematic scene '+(i+1)+' of 3',Date.now()%99999+i*77);
      let im=new Image(); im.src=URL.createObjectURL(blob); await im.decode(); imgs.push(im);
    }
-   wait.textContent='عم حرّك المشاهد...';
+   wait.childNodes[0].textContent='عم حرّك المشاهد...';
    let cv=document.createElement('canvas'); cv.width=720; cv.height=720;
    let cx=cv.getContext('2d'),rec=new MediaRecorder(cv.captureStream(30),{mimeType:'video/webm'}),chunks=[];
    rec.ondataavailable=e=>chunks.push(e.data);
@@ -121,11 +143,12 @@ async function send(){
      if(local>0.82&&idx<2){cx.globalAlpha=(local-0.82)/0.18;cx.drawImage(imgs[idx+1],0,0,720,720);}
      requestAnimationFrame(frame);}requestAnimationFrame(frame);});
    rec.stop(); await done;
-   wait.innerHTML=''; let v=document.createElement('video');
+   wait.innerHTML='[فيديو: '+p+']'; let v=document.createElement('video');
    v.src=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
    v.controls=true;v.autoplay=true;v.loop=true; wait.appendChild(v);
   }
- }catch(e){wait.textContent='صار خطأ: '+e.message+' 😅';}
+ }catch(e){wait.childNodes[0].textContent='صار خطأ: '+e.message+' 😅';}
+ saveChat();
  scrollTo(0,document.body.scrollHeight);
 }
 document.getElementById('send').onclick=send;
@@ -136,5 +159,51 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}
 let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;document.getElementById('installBtn').style.display='inline-block';});
 document.getElementById('installBtn').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;document.getElementById('installBtn').style.display='none';};
+</script>
+
+<script>
+// ===== حفظ المحادثات =====
+let chats=JSON.parse(localStorage.getItem('walow_chats')||'[]');
+let curId=localStorage.getItem('walow_cur')||null;
+function persist(){localStorage.setItem('walow_chats',JSON.stringify(chats));localStorage.setItem('walow_cur',curId||'');}
+function scrape(){return [...document.querySelectorAll('.msg')].map(d=>({c:d.classList.contains('me')?'me':'ai',t:d.childNodes[0]?d.childNodes[0].textContent:d.textContent}));}
+function saveChat(){
+ let msgs=scrape(); if(msgs.length<2)return;
+ let title=(msgs.find(m=>m.c=='me')||{}).t||'محادثة'; title=title.slice(0,40);
+ if(!curId){curId=Date.now()+'';chats.unshift({id:curId,title,msgs});}
+ else{let ch=chats.find(x=>x.id==curId); if(ch){ch.msgs=msgs;ch.title=title;} else chats.unshift({id:curId,title,msgs});}
+ persist();renderList();
+}
+function renderList(){
+ let box=document.getElementById('convList');box.innerHTML='';
+ if(!chats.length)box.innerHTML='<p class="small">ما في محادثات محفوظة بعد</p>';
+ chats.forEach(ch=>{
+  let d=document.createElement('div');d.className='conv';
+  let s=document.createElement('span');s.textContent=(ch.id==curId?'▶ ':'')+ch.title;
+  s.onclick=()=>{curId=ch.id;chat.innerHTML='';history=[];
+    ch.msgs.forEach(m=>{add(m.t,m.c);history.push((m.c=='me'?'المستخدم: ':'والو: ')+m.t);});
+    persist();renderList();closeDrawer();};
+  let del=document.createElement('button');del.className='mini';del.textContent='🗑️';
+  del.onclick=()=>{if(!confirm('أحذف هالمحادثة؟'))return;chats=chats.filter(x=>x.id!=ch.id);
+    if(curId==ch.id){curId=null;chat.innerHTML='';add('هلااا أنا والو 😎','ai');} persist();renderList();};
+  d.append(s,del);box.appendChild(d);
+ });
+}
+function closeDrawer(){document.getElementById('drawer').classList.remove('open');document.getElementById('overlay').style.display='none';}
+document.getElementById('menuBtn').onclick=()=>{renderList();document.getElementById('drawer').classList.add('open');document.getElementById('overlay').style.display='block';};
+document.getElementById('overlay').onclick=closeDrawer;
+document.getElementById('newChat').onclick=()=>{saveChat();curId=null;history=[];chat.innerHTML='';add('محادثة جديدة 😎 شو بدك نسوي؟','ai');persist();renderList();closeDrawer();};
+document.getElementById('exportBtn').onclick=()=>{
+ let txt=scrape().map(m=>(m.c=='me'?'أنا: ':'والو: ')+m.t).join('\n\n');
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download='walow-chat.txt';a.click();};
+// استرجاع آخر محادثة عند الفتح
+(function(){let ch=chats.find(x=>x.id==curId);
+ if(ch&&ch.msgs.length){chat.innerHTML='';ch.msgs.forEach(m=>{add(m.t,m.c);history.push((m.c=='me'?'المستخدم: ':'والو: ')+m.t);});}
+ renderList();})();
+// مايك
+document.getElementById('micBtn').onclick=()=>{
+ let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){alert('المايك ما بيشتغل بهالمتصفح');return;}
+ let r=new SR();r.lang='ar-SA';r.onresult=e=>{inp.value=e.results[0][0].transcript;};r.start();};
 </script>
 </body></html>
